@@ -63,11 +63,14 @@ const Utils = {
             e.preventDefault();
             const x = e.clientX - startX;
             const y = e.clientY - startY;
-            container.style.left = offsetX + x + 'px';
-            container.style.top = offsetY + y + 'px';
-            // Calculate position from right and bottom edges
-            container.style.right = `${window.innerWidth - (offsetX + x)}px`;
-            container.style.bottom = `${window.innerHeight - (offsetY + y)}px`;
+            const isOutOfBoundsX = offsetX + x < 0 || offsetX + x > window.innerWidth - container.offsetWidth;
+            const isOutOfBoundsY = offsetY + y < 0 || offsetY + y > window.innerHeight - container.offsetHeight;
+            if (!isOutOfBoundsX) {
+                container.style.left = offsetX + x + 'px';
+            }
+            if (!isOutOfBoundsY) {
+                container.style.top = offsetY + y + 'px';
+            }
         };
         const onMouseUp = () => {
             isDown = false;
