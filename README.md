@@ -2,16 +2,16 @@
 
 Termo adds a command line to your website. You define JavaScript functions, and visitors run them by name. [xterm.js](https://xtermjs.org/) displays their output. Commands run in the browser and have no system shell.
 
-[Live demo and documentation](https://termo.rajnandan.com/) · [Upgrade from 0.x](CHANGELOG.md)
+[Live demo and documentation](https://termo.rajnandan.com/) · [Upgrade from 0.x](https://github.com/rajnandan1/termo/blob/main/CHANGELOG.md)
 
-![Termo playground with an example command line](og.png)
+![Termo playground with an example command line](https://termo.rajnandan.com/og.png)
 
 ## Quick start
 
 For plain HTML, skip npm and use the [script tag](#script-tag). For a bundled app, install the package with npm.
 
 ```sh
-npm install rajnandan1/termo
+npm install @rajnandan1/termo
 ```
 
 Use this example in the client code of an npm project with a bundler such as Vite.
@@ -187,4 +187,4 @@ The demo loads `dist/termo.min.js`. Run `npm run watch` to rebuild it as you edi
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/rajnandan1/termo/blob/main/LICENSE)
