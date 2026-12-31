@@ -134,7 +134,14 @@ export default class TerminalManager {
     }
 
     resize() {
-        if (!this.disposed && this.output.clientWidth && this.output.clientHeight) this.fit.fit();
+        if (this.disposed) return;
+        const panel = this.output.parentElement!;
+        panel.classList.add('fitting');
+        try {
+            if (this.output.clientWidth && this.output.clientHeight) this.fit.fit();
+        } finally {
+            panel.classList.remove('fitting');
+        }
     }
 
     setTheme(theme: Theme) {

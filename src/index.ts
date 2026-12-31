@@ -35,7 +35,9 @@ export default class Termo {
         this.container = host;
         this.events = events;
         this.observer = new ResizeObserver(() => this.terminalManager?.resize());
-        this.observer.observe(root.querySelector('.output')!);
+        // The docked output snaps to whole rows, so observe the elements that set its available space.
+        this.observer.observe(host);
+        this.observer.observe(root.querySelector('.status')!);
 
         root.querySelector('.clear')!.addEventListener('click', () => {
             this.clear();

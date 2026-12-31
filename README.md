@@ -45,7 +45,7 @@ Type `hello "Ada Lovelace"` and press Enter. The terminal prints `Hello, Ada Lov
 Place these scripts at the end of the page body. The browser build provides the lowercase global `termo` and includes the styles. Type `help` to see the built-in commands. To add `hello`, copy the options object from Quick start into `new termo({ commands: [...] })`.
 
 ```html
-<script src="https://termo.rajnandan.com/dist/termo.min.js?v=1.0.0"></script>
+<script src="https://termo.rajnandan.com/dist/termo.min.js?v=1.0.0-2"></script>
 <script>
     const terminal = new termo();
     terminal.create();

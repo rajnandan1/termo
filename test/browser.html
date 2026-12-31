@@ -82,6 +82,32 @@
             restore.click();
             assert(demo.getAttribute('mode') === 'embedded' && !restore.offsetWidth, 'restore playground');
         }
+        // Keep the terminal docked as the viewport shrinks and grows, as when DevTools opens.
+        demo.shadowRoot.querySelector('.dock').click();
+        const bounds = (selector) => demo.shadowRoot.querySelector(selector).getBoundingClientRect();
+        for (const [width, height] of [
+            [1915, 963],
+            [1000, 460],
+            [390, 844],
+            [1902, 650],
+        ]) {
+            site.width = String(width);
+            site.height = String(height);
+            // Layout, ResizeObserver and the xterm scrollbar render on separate frames.
+            for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+            const viewport = page.documentElement.clientWidth;
+            const output = bounds('.output');
+            const screen = bounds('.xterm-screen');
+            const track = bounds('.scrollbar.vertical');
+            const dock = demo.getBoundingClientRect();
+            assert(dock.left === 0 && dock.right === viewport && bounds('.prompt').left > 0, 'dock edges at ' + width);
+            assert(dock.bottom === height && page.documentElement.scrollWidth === viewport, 'fit viewport at ' + width);
+            assert(screen.right <= track.left && track.left - screen.right < 40, 'resize terminal columns at ' + width);
+            assert(track.right === output.right && track.height === screen.height, 'scrollbar aligned at ' + width);
+            assert(output.top === track.top && output.bottom === track.bottom, 'full-height scrollbar at ' + width);
+        }
+        demo.shadowRoot.querySelector('.dock').click();
+        site.width = '390';
         page.querySelector('[data-example="react"]').click();
         assert(
             !page.querySelector('#react').hidden && page.querySelector('.tabs [data-copy]').dataset.copy === 'react',

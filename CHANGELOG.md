@@ -23,6 +23,7 @@ Termo now keeps the input separate from terminal output. You can finish a draft 
 
 ### Fixes
 
+- The docked terminal now fits the browser width as you resize the window. Its scrollbar spans the full output area.
 - A hidden terminal releases keyboard focus. Window controls and method calls now report the same mode.
 - Subcommands wait for their actions to finish. The terminal accepts new commands after an error.
 - The help list survives a restart. Unicode titles work, and Termo displays them as text.

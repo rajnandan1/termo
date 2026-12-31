@@ -71,7 +71,11 @@ svg {width:17px;height:17px;flex-shrink:0;fill:none;stroke:currentColor;stroke-w
 header > svg {color:var(--accent);width:19px;height:19px;stroke-width:2.5}
 .output {flex:1;min-height:0;overflow:hidden}
 .output .xterm {padding:18px 20px 8px}
-.output .xterm-viewport {background:transparent}
+.output .xterm-viewport {background:transparent;overflow:hidden}
+/* The scrollbar spans whole rows. Leave any fractional row in the toolbar. */
+:host([mode="docked"]) .window:not(.fitting) header {flex-grow:1}
+:host([mode="docked"]) .window:not(.fitting) .output {flex:0 1 auto}
+:host([mode="docked"]) .output .xterm {padding:0 0 0 20px}
 form {border-top:1px solid var(--line);padding-right:14px;min-height:54px;margin:0}
 form:focus-within {box-shadow:inset 0 -2px var(--accent)}
 label {display:flex;align-items:center;align-self:stretch;flex:1;min-width:0;gap:12px;padding:0 12px 0 20px;cursor:text}
@@ -101,6 +105,7 @@ form[aria-busy] .stop {display:flex;color:var(--accent)}
 @media (max-width:540px) {
     :host([mode="floating"]) {right:6px;bottom:6px;width:calc(100vw - 12px);height:min(460px,100dvh - 12px)}
     .output .xterm {padding:14px 12px 6px}
+    :host([mode="docked"]) .output .xterm {padding-left:12px}
     header {padding:0 8px 0 12px}
     label {padding-left:12px}
     form {padding-right:8px}
