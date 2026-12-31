@@ -1,53 +1,27 @@
-import { ITerminalOptions, Terminal } from '@xterm/xterm';
-/**
- * Options for initializing the terminal.
- */
+import type { ITerminalOptions, Terminal } from '@xterm/xterm';
+export type Theme = 'dark' | 'light';
+export type Mode = 'floating' | 'docked' | 'embedded';
 export interface InitOptions {
-    /**
-     * The welcome message displayed when the terminal starts.
-     */
-    welcomeMessage: string;
-    /**
-     * The list of commands available in the terminal.
-     */
-    commands: Command[];
-    /**
-     * Configuration options for the terminal.
-     */
-    terminalOptions: ITerminalOptions;
-    /**
-     * The theme of the terminal.
-     */
-    theme: string;
-    /**
-     * Whether to play a sound on certain actions.
-     */
-    playSound: boolean;
-    /**
-     * The title of the terminal window.
-     */
-    title: string;
-    /**
-     * The font family used in the terminal.
-     */
-    fontFamily: string;
-    /**
-     * The unique identifier for the terminal instance.
-     */
-    id: string;
-    /**
-     * The prompt string displayed in the terminal.
-     */
-    prompt: string;
+    title?: string;
+    welcomeMessage?: string;
+    prompt?: string;
+    theme?: Theme;
+    fontFamily?: string;
+    playSound?: boolean;
+    commands?: readonly Command[];
+    terminalOptions?: ITerminalOptions;
+    /** Place the terminal inside this element instead of a floating window. */
+    mount?: HTMLElement;
 }
-export interface Command {
+type Action = (terminal: Terminal, args: string[], signal: AbortSignal) => void | Promise<void>;
+export type Command = {
     command: string;
     description: string;
-    action: (terminal: Terminal, args: string[]) => Promise<void>;
-    subCommands?: Command[];
-}
-export interface TerminalManagerReturn {
-    terminal: Terminal;
-    destroy: () => void;
-}
-//# sourceMappingURL=interfaces.d.ts.map
+} & ({
+    action: Action;
+    subCommands?: never;
+} | {
+    subCommands: readonly Command[];
+    action?: Action;
+});
+export {};

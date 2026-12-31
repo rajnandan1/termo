@@ -1,27 +1,34 @@
 {
     "name": "@rajnandan1/termo",
-    "version": "0.0.1",
-    "description": "A terminal emulator for the web",
+    "version": "1.0.0",
+    "description": "A browser terminal for your own JavaScript commands, built on xterm.js",
     "type": "module",
-    "main": "dist/termo.min.js",
+    "main": "./dist/termo.cjs",
     "module": "dist/termo.esm.js",
     "types": "dist/index.d.ts",
     "files": [
-        "dist"
+        "dist",
+        "CHANGELOG.md"
     ],
     "exports": {
         ".": {
-            "types": "./dist/index.d.ts",
-            "import": "./dist/termo.esm.js",
-            "require": "./dist/termo.min.js"
+            "import": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/termo.esm.js"
+            },
+            "require": {
+                "types": "./dist/index.d.cts",
+                "default": "./dist/termo.cjs"
+            },
+            "default": "./dist/termo.esm.js"
         }
     },
     "scripts": {
-        "clean": "rm -rf dist",
-        "build:types": "tsc --emitDeclarationOnly",
-        "build": "npm run clean && npm run build:types && rollup --bundleConfigAsCjs -c rollup.config.js",
-        "watch": "rollup --bundleConfigAsCjs -c rollup.config.js --watch",
-        "prettify": "prettier --write ."
+        "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+        "build": "npm run clean && rollup -c",
+        "watch": "rollup -cw",
+        "test": "npm run build && tsc --declaration false --outDir .cache/tests && node --test test/*.test.js",
+        "prettify": "prettier --write \"src/*.ts\" \"test/*.js\" index.html main.js styles.css"
     },
     "keywords": [
         "termo"
@@ -29,19 +36,17 @@
     "author": "Raj Nandan Sharma <rajnandan1@gmail.com> (https://www.rajnandan.com)",
     "license": "MIT",
     "devDependencies": {
-        "@rollup/plugin-commonjs": "^28.0.1",
-        "@rollup/plugin-json": "^6.1.0",
         "@rollup/plugin-node-resolve": "^15.3.0",
         "@rollup/plugin-terser": "^0.4.4",
-        "@types/xterm": "^2.0.3",
-        "@xterm/addon-fit": "^0.10.0",
-        "@xterm/addon-web-links": "^0.11.0",
-        "@xterm/xterm": "^5.5.0",
+        "@xterm/addon-fit": "^0.11.0",
+        "@xterm/addon-web-links": "^0.12.0",
         "prettier": "^3.2.5",
         "rollup": "^4.18.0",
-        "rollup-plugin-postcss": "^4.0.2",
         "rollup-plugin-typescript2": "^0.36.0",
         "tslib": "^2.6.2",
         "typescript": "^5.4.5"
+    },
+    "dependencies": {
+        "@xterm/xterm": "^6.0.0"
     }
 }

@@ -1,3 +1,2 @@
-import { InitOptions } from './interfaces';
-export default function (opts: InitOptions): string;
-//# sourceMappingURL=stylesheet.d.ts.map
+declare const _default: string;
+export default _default;

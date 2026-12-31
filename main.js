@@ -1,132 +1,217 @@
-let myDemoTerminal;
-
-function schoolPride() {
-    var end = Date.now() + 2 * 1000;
-
-    // go Buckeyes!
-    var colors = ['#bb0000', '#ffffff'];
-
-    (function frame() {
-        confetti({
-            particleCount: 2,
-            angle: 60,
-            spread: 55,
-            origin: { x: 0 },
-            colors: colors,
-        });
-        confetti({
-            particleCount: 2,
-            angle: 120,
-            spread: 55,
-            origin: { x: 1 },
-            colors: colors,
-        });
-
-        if (Date.now() < end) {
-            requestAnimationFrame(frame);
-        }
-    })();
+const select = (selector) => document.querySelector(selector);
+const notice = select('#notice');
+let timer;
+function notify(message) {
+    notice.textContent = message;
+    clearTimeout(timer);
+    timer = setTimeout(() => (notice.textContent = ''), 2300);
 }
 
-function fireWorks() {
-    var duration = 2 * 1000;
-    var animationEnd = Date.now() + duration;
-    var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
-
-    function randomInRange(min, max) {
-        return Math.random() * (max - min) + min;
+function celebrate() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = demo.container.getBoundingClientRect();
+    for (let i = 0; i < 85; i++) {
+        const bit = document.createElement('span');
+        Object.assign(bit.style, {
+            position: 'fixed',
+            zIndex: 2147483647,
+            pointerEvents: 'none',
+            left: box.left + box.width / 2 + 'px',
+            top: box.top + box.height / 2 + 'px',
+            width: '7px',
+            height: '11px',
+            background: ['#fc6137', '#ffbd37', '#5899fc', '#4ccfa0', '#ce7af2'][i % 5],
+        });
+        document.body.append(bit);
+        const x = Math.random() * 800 - 400;
+        const height = 140 + Math.random() * 320;
+        const path = Array.from({ length: 21 }, (_, step) => {
+            const t = step / 20;
+            return {
+                transform:
+                    'translate(' +
+                    x * t +
+                    'px,' +
+                    (1000 * t * t - 2 * height * t) +
+                    'px) rotate(' +
+                    (i + t * 900) +
+                    'deg)',
+                opacity: Math.min(1, 4 * (1 - t)),
+            };
+        });
+        bit.animate(path, 1400 + Math.random() * 500).onfinish = () => bit.remove();
     }
-
-    var interval = setInterval(function () {
-        var timeLeft = animationEnd - Date.now();
-
-        if (timeLeft <= 0) {
-            return clearInterval(interval);
-        }
-
-        var particleCount = 50 * (timeLeft / duration);
-        // since particles fall down, start a bit higher than random
-        confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
-        confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
-    }, 250);
 }
 
-$(document).ready(function () {
-    // let myDemoTerminal2;
-    let commands = [
+function theme(name, term) {
+    if (!['light', 'dark'].includes(name)) throw new Error('Use theme light or theme dark.');
+    demo.setTheme(name);
+    select('#switch').textContent = name === 'dark' ? 'theme light' : 'theme dark';
+    term.write('\r\nTerminal theme: ' + name);
+}
+
+const compact = select('#demo').clientWidth < 580;
+const greeting = 'Welcome to Termo \x1b[32mv1.0.0\x1b[0m';
+const hint = 'Type \x1b[33mhelp\x1b[0m to list commands.';
+const tabHint = 'Press \x1b[33mTab\x1b[0m to complete a command.';
+// Paint whole cells so the pixel character has no gaps between rows.
+const welcomeMessage = compact
+    ? [greeting, '', hint, tabHint]
+    : [
+          '',
+          '    ████████',
+          '   ██  ██  ██      ' + greeting,
+          ' ██████████████    ' + hint,
+          '   ██████████      ' + tabHint,
+          '    ██    ██',
+      ].map((line) => line.replace(/█+/g, (cells) => '\x1b[43m' + ' '.repeat(cells.length) + '\x1b[0m'));
+
+const demo = new termo({
+    mount: select('#demo'),
+    title: 'Playground',
+    prompt: '❯',
+    terminalOptions: { fontSize: compact ? 13 : 14, lineHeight: 1.15 },
+    welcomeMessage: welcomeMessage.join('\r\n'),
+    commands: [
         {
             command: 'hello',
-            description: 'Says hello',
-            action: async (terminal, args) => terminal.write('\r\nHello! ' + args.join(' ')),
+            description: 'Say hello',
+            action: (term, args) => term.write('\r\nHello, ' + (args.join(' ') || 'world') + '!'),
         },
         {
             command: 'theme',
-            description: 'Change the website theme',
+            description: 'Change colors',
             subCommands: [
-                {
-                    command: 'set',
-                    description: 'Set the website theme to light or dark',
-                    action: async (terminal, args) => {
-                        let theme = args[0];
-                        if (theme === 'light') {
-                            document.body.setAttribute('data-bs-theme', 'light');
-                            myDemoTerminal.setTheme('light');
-                        } else {
-                            document.body.setAttribute('data-bs-theme', 'dark');
-                            myDemoTerminal.setTheme('dark');
-                        }
-                        terminal.write('\r\nsetting theme to ' + args[0]);
-                    },
-                },
-                {
-                    command: 'list',
-                    description: 'List all available themes',
-                    action: async (terminal, args) => {
-                        let list = ['light', 'dark'];
-                        list.forEach((theme) => {
-                            terminal.write('\r\n' + theme);
-                        });
-                    },
-                },
+                ...['light', 'dark'].map((name) => ({
+                    command: name,
+                    description: 'Use the ' + name + ' theme',
+                    action: (term) => theme(name, term),
+                })),
+                { command: 'set', description: 'Choose light or dark', action: (term, args) => theme(args[0], term) },
+                { command: 'list', description: 'List themes', action: (term) => term.write('\r\nlight  dark') },
             ],
         },
         {
-            command: 'poppers',
-            description: 'Poppers/School Pride animation',
-            action: async (terminal, args) => {
-                schoolPride();
-                terminal.write('\r\nGo Buckeyes!');
+            command: 'confetti',
+            description: 'Celebrate',
+            action: (term) => {
+                celebrate();
+                term.write('\r\nHurrah!');
             },
         },
         {
-            command: 'fireworks',
-            description: 'Fireworks animation',
-            action: async (terminal, args) => {
-                fireWorks();
-                terminal.write('\r\nFireworks!');
+            command: 'wait',
+            description: 'Cancel with Ctrl+C',
+            action: (term, _, signal) => {
+                term.write('\r\nWait 5 seconds or press Ctrl+C.');
+                return new Promise((resolve) => {
+                    const timeout = setTimeout(() => {
+                        term.write('\r\nDone.');
+                        resolve();
+                    }, 5000);
+                    signal.addEventListener(
+                        'abort',
+                        () => {
+                            clearTimeout(timeout);
+                            resolve();
+                        },
+                        { once: true },
+                    );
+                });
             },
         },
-    ];
-    myDemoTerminal = new termo({
-        commands: commands,
-        title: 'bterm v1.0.02',
-        fontFamily: 'Sono',
-        theme: 'dark',
-        prompt: 'bterm@localhost:$',
-    });
-    myDemoTerminal.create();
-
-    $('#fireup').click(function (e) {
-        myDemoTerminal.show();
-    });
-
-    // if c is pressed, hide the terminal
-    $(document).keypress(function (e) {
-        if (e.which === 99) {
-            e.preventDefault();
-            myDemoTerminal.show();
-        }
-    });
-
-    hljs.highlightAll();
+    ],
 });
+demo.create();
+demo.show(false);
+
+const sound = document.createElement('button');
+sound.type = 'button';
+sound.setAttribute('aria-label', 'Playground sound');
+function setSound(enabled) {
+    demo.options.playSound = enabled;
+    sound.setAttribute('aria-pressed', String(enabled));
+    sound.title = enabled ? 'Turn sound off' : 'Turn sound on';
+    sound.style.color = enabled ? 'var(--accent)' : '';
+    const mark = enabled ? 'M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14' : 'M16 9l6 6m0-6-6 6';
+    sound.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z ${mark}"/></svg>`;
+}
+setSound(false);
+sound.onclick = () => setSound(!demo.options.playSound);
+const toolbar = demo.container.shadowRoot.querySelector('header');
+toolbar.querySelector('button').before(sound);
+select('#restore').onclick = () => {
+    toolbar.querySelector(demo.mode === 'docked' ? '.dock' : '.expand').click();
+};
+
+for (const button of document.querySelectorAll('.examples button')) {
+    button.addEventListener('click', async () => {
+        demo.focus();
+        if (!(await demo.run(button.textContent))) notify('Cancel the current command or wait for it to finish.');
+    });
+}
+
+const appearance = select('#appearance');
+function updateThemeButton(dark) {
+    appearance.querySelector('use').setAttribute('href', dark ? '#sun' : '#moon');
+    appearance.setAttribute('aria-label', dark ? 'Use light page theme' : 'Use dark page theme');
+}
+updateThemeButton(document.documentElement.classList.contains('dark'));
+appearance.onclick = () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    updateThemeButton(dark);
+    try {
+        localStorage.setItem('termo.pageTheme', dark ? 'dark' : 'light');
+    } catch {
+        // The switch still works for this visit if the browser blocks storage.
+    }
+};
+
+for (const button of document.querySelectorAll('[data-example]')) {
+    button.onclick = () => {
+        for (const tab of document.querySelectorAll('[data-example]')) {
+            tab.setAttribute('aria-pressed', tab === button);
+            document.getElementById(tab.dataset.example).hidden = tab !== button;
+        }
+        select('.tabs [data-copy]').dataset.copy = button.dataset.example;
+    };
+}
+for (const button of document.querySelectorAll('[data-copy]')) {
+    let reset;
+    button.onclick = async () => {
+        const source = document.getElementById(button.dataset.copy);
+        try {
+            await navigator.clipboard.writeText(source.textContent);
+            const symbol = button.querySelector('use');
+            button.classList.add('copied');
+            symbol.setAttribute('href', '#check');
+            clearTimeout(reset);
+            reset = setTimeout(() => {
+                button.classList.remove('copied');
+                symbol.setAttribute('href', '#copy');
+            }, 1600);
+            notify('Copied to clipboard');
+        } catch {
+            const range = document.createRange();
+            range.selectNodeContents(source);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            notify('Use the copy shortcut to copy the selected text.');
+        }
+    };
+}
+
+const links = [...document.querySelectorAll('.chapters a')];
+function markSection() {
+    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
+    const active = atEnd
+        ? links.at(-1)
+        : (links.findLast((a) => select(a.hash).getBoundingClientRect().top <= 105) ?? links[0]);
+    for (const link of links) {
+        if (link === active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+    }
+}
+addEventListener('scroll', markSection, { passive: true });
+markSection();

@@ -1,214 +1,151 @@
-import { ITerminalOptions, Terminal } from '@xterm/xterm';
+import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
-import { InitOptions, Command } from './interfaces';
-import Sounds from './sounds';
+import type { InitOptions, Theme } from './interfaces.js';
+import { clearOutput, complete } from './commands.js';
+import { TerminalSession } from './session.js';
+import { playTone } from './sounds.js';
 
-class TerminalManager {
-    terminalOptions: ITerminalOptions;
-    terminal: Terminal;
-    fitAddon: FitAddon;
-    webLinksAddon: WebLinksAddon;
-    userCommands: Command[];
-    commandHistory: any;
-    historyIndex: number;
-    inputBuffer: string;
-    opts: InitOptions;
+const colors = {
+    dark: { background: '#191a1e', foreground: '#ececef', green: '#7de6ba', yellow: '#ff8759' },
+    light: { background: '#ffffff', foreground: '#24262a', green: '#007452', yellow: '#bb3b0c' },
+};
 
-    constructor(div: HTMLElement, optsReceived: InitOptions) {
-        this.opts = { ...optsReceived };
+export default class TerminalManager {
+    readonly terminal: Terminal;
+    private readonly session: TerminalSession;
+    private readonly fit = new FitAddon();
+    private readonly input: HTMLInputElement;
+    private readonly output: HTMLElement;
+    private readonly status: HTMLElement;
+    private disposed = false;
 
-        this.terminalOptions = this.opts.terminalOptions;
-        this.terminal = new Terminal(this.terminalOptions);
-        this.fitAddon = new FitAddon();
-        this.webLinksAddon = new WebLinksAddon();
-        this.terminal.open(div);
-        this.terminal.loadAddon(this.fitAddon);
-        this.terminal.loadAddon(this.webLinksAddon);
-        this.fitAddon.fit();
-
-        this.userCommands = this.opts.commands;
-
-        //create help command
-        this.userCommands.push({
-            command: 'help',
-            description: 'List all commands',
-            action: async (terminal) => {
-                terminal.write(`\r\nCommands:\r\n`);
-                this.userCommands.forEach((cmd) => {
-                    terminal.write(`  ${cmd.command} - ${cmd.description}\r\n`);
-                });
-            },
+    constructor(
+        root: ShadowRoot,
+        private readonly options: InitOptions,
+    ) {
+        this.session = new TerminalSession(options.commands ?? []);
+        this.input = root.querySelector('input')!;
+        this.output = root.querySelector('.output')!;
+        this.status = root.querySelector('.status')!;
+        root.querySelector('.prompt')!.textContent = options.prompt ?? '$';
+        this.terminal = new Terminal({
+            fontFamily: options.fontFamily ?? 'ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace',
+            fontSize: 14,
+            lineHeight: 1.35,
+            convertEol: true,
+            ...options.terminalOptions,
+            disableStdin: true,
+            cursorInactiveStyle: 'none',
         });
-        // Create clear command
-        this.userCommands.push({
-            command: 'clear',
-            description: 'Clear the terminal screen',
-            action: async (terminal) => {
-                terminal.write('\x1b[2J'); // Clear screen
-                terminal.write('\x1b[H'); // Move cursor to home position
-            },
+        this.setTheme(options.theme ?? 'dark');
+        this.terminal.loadAddon(this.fit);
+        this.terminal.loadAddon(new WebLinksAddon());
+        this.terminal.open(this.output);
+        this.terminal.textarea!.tabIndex = -1;
+        this.terminal.textarea!.setAttribute('aria-hidden', 'true');
+        this.terminal.write('\x1b[?25l');
+        this.input.style.fontFamily = this.terminal.options.fontFamily!;
+        this.input.style.fontSize = this.terminal.options.fontSize + 'px';
+        const welcome = options.welcomeMessage ?? 'Welcome to Termo. Type help to list commands.';
+        if (welcome) this.terminal.writeln(welcome);
+
+        this.output.addEventListener('click', () => {
+            if (!this.terminal.hasSelection()) this.focus();
         });
-
-        this.commandHistory = [];
-        this.historyIndex = -1;
-        this.inputBuffer = '';
-
-        // Add color codes
-        const GREEN = '\x1b[32m';
-        const RESET = '\x1b[0m';
-        const prompt = `${GREEN}${this.opts.prompt}${RESET} `;
-
-        if (!!this.opts.welcomeMessage) {
-            this.terminal.write('\x1b[3m');
-            this.terminal.write(this.opts.welcomeMessage);
-            this.terminal.write('\x1b[0m');
-            this.terminal.write('\r\n');
-        }
-
-        this.terminal.write('-'.repeat(this.terminal.cols));
-        this.terminal.write('\r\n');
-        this.terminal.write("Type 'help' to list all available commands");
-        this.terminal.write('\r\n');
-        this.terminal.write('-'.repeat(this.terminal.cols));
-
-        this.terminal.write(`\r\n${prompt}`);
-
-        this.terminal.onData(async (data) => {
-            const key = data.charCodeAt(0);
-
-            // Handle Ctrl+C
-            if (key === 3) {
-                this.inputBuffer = '';
-                this.historyIndex = -1;
-                this.terminal.write('^C');
-                this.terminal.write(`\r\n${prompt}`);
-                return;
-            }
-
-            // Handle up arrow (27 91 65)
-            if (data === '\x1b[A') {
-                if (this.historyIndex < this.commandHistory.length - 1) {
-                    this.historyIndex++;
-                    // Clear current line
-                    this.terminal.write('\x1b[2K\r');
-                    this.terminal.write(`${prompt}`);
-                    // Show command from history
-                    this.inputBuffer = this.commandHistory[this.commandHistory.length - 1 - this.historyIndex];
-                    this.terminal.write(this.inputBuffer);
-                }
-                return;
-            }
-
-            // Handle down arrow (27 91 66)
-            if (data === '\x1b[B') {
-                if (this.historyIndex > 0) {
-                    this.historyIndex--;
-                    this.terminal.write('\x1b[2K\r');
-                    this.terminal.write(`${prompt}`);
-                    this.inputBuffer = this.commandHistory[this.commandHistory.length - 1 - this.historyIndex];
-                    this.terminal.write(this.inputBuffer);
-                } else if (this.historyIndex === 0) {
-                    this.historyIndex = -1;
-                    this.terminal.write('\x1b[2K\r');
-                    this.terminal.write(`${prompt}`);
-                    this.inputBuffer = '';
-                }
-                return;
-            }
-
-            // Handle Enter
-            if (data === '\r') {
-                if (this.inputBuffer.length > 0) {
-                    this.commandHistory.push(this.inputBuffer);
-                    this.historyIndex = -1;
-                } else {
-                    this.terminal.write(`\r\n${prompt}`);
-                    return;
-                }
-                Sounds.runCommand(this.opts);
-                if (this.inputBuffer.trim() === 'clear') {
-                    // Clear screen and scroll buffer
-                    this.terminal.write('\x1b[2J'); // Clear screen
-                    this.terminal.write('\x1b[H'); // Move cursor to home position
-                    this.terminal.write(`${prompt}`); // New prompt
-                    this.inputBuffer = '';
-                    return;
-                }
-
-                //find command
-                let cmd = this.userCommands.find((c) => c.command === this.inputBuffer.split(' ')[0]);
-                if (cmd) {
-                    //has subcommands, then show the usage of the commands if no subcommand is provided
-                    if (cmd.subCommands) {
-                        if (this.inputBuffer.split(' ').length === 1) {
-                            this.terminal.write(`\r\nUsage: ${cmd.command} <subcommand>`);
-                            this.terminal.write(`\r\nSubcommands:\r\n`);
-                            cmd.subCommands.forEach((subCmd: Command) => {
-                                this.terminal.write(`  ${subCmd.command} - ${subCmd.description}\r\n`);
-                            });
-                        } else {
-                            let subCmd = cmd.subCommands.find((c) => c.command === this.inputBuffer.split(' ')[1]);
-                            if (subCmd) {
-                                subCmd.action(this.terminal, this.inputBuffer.split(' ').slice(2));
-                            } else {
-                                this.terminal.write(
-                                    `\r\nSubcommand not found: ${this.inputBuffer.split(' ')[1]}. Type 'help' to list all available commands. And this is some text`,
-                                );
-                            }
-                        }
-                    } else {
-                        await cmd.action(this.terminal, this.inputBuffer.split(' ').slice(1));
-                    }
-                } else {
-                    this.terminal.write(
-                        `\r\nCommand not found: ${this.inputBuffer}. Type 'help' to list all available commands`,
-                    );
-                }
-
-                this.inputBuffer = '';
-                this.terminal.write(`\r\n${prompt}`);
-
-                return;
-            }
-
-            // Handle backspace
-            if (data === '\x7f') {
-                if (this.inputBuffer.length > 0) {
-                    this.inputBuffer = this.inputBuffer.slice(0, -1);
-                    this.terminal.write('\b \b');
-                }
-                return;
-            }
-
-            // Add character to buffer and echo
-            this.inputBuffer += data;
-            this.terminal.write(data);
+        root.querySelector('form')!.addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (this.session.busy) return;
+            const line = this.input.value;
+            this.input.value = '';
+            this.focus();
+            void this.run(line);
         });
+        this.input.addEventListener('keydown', (event) => this.onKey(event));
+        this.input.addEventListener('input', () => {
+            if (!this.session.busy) this.status.textContent = '';
+        });
+        root.querySelector('.stop')!.addEventListener('click', () => this.cancel());
     }
 
-    destroy() {
-        // Dispose addons
-        this.fitAddon.dispose();
-        this.webLinksAddon.dispose();
+    private onKey(event: KeyboardEvent) {
+        if (event.isComposing || event.metaKey || event.altKey || event.shiftKey) return;
+        const input = this.input;
+        if (event.ctrlKey) {
+            if (event.key === 'c' && input.selectionStart === input.selectionEnd) this.cancel();
+            else if (event.key === 'l') this.clear();
+            else if (event.key === 'u') {
+                input.value = '';
+                if (!this.session.busy) this.status.textContent = '';
+            } else return;
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            input.value = this.session.recall(event.key === 'ArrowUp' ? -1 : 1, input.value);
+            input.setSelectionRange(input.value.length, input.value.length);
+            if (!this.session.busy) this.status.textContent = '';
+        } else if (event.key === 'Tab' && input.value && !this.session.busy) {
+            const choices = complete(this.session.commands, input.value);
+            if (!choices.length) return;
+            if (choices.length === 1) {
+                input.value = choices[0] + ' ';
+                this.status.textContent = '';
+            } else {
+                const matches = choices.join('   ');
+                if (this.status.textContent === matches) return;
+                this.status.textContent = matches;
+            }
+        } else return;
+        event.preventDefault();
+    }
 
-        // Dispose terminal
-        this.terminal.dispose();
+    private cancel() {
+        if (!this.session.busy) this.input.value = '';
+        this.session.cancel();
+        this.status.textContent = '';
+        this.terminal.write(this.session.busy ? ' ^C' : '^C\r\n');
+        this.focus();
+    }
 
-        // // Clear any references
-        this.userCommands = [];
-        this.inputBuffer = '';
-        this.commandHistory = [];
+    async run(line: string): Promise<boolean> {
+        if (this.disposed || this.session.busy || !line.trim()) return false;
+        const term = this.terminal;
+        const value = line.trim();
+        term.scrollToBottom();
+        term.write('\x1b[33m' + (this.options.prompt ?? '$') + '\x1b[0m ' + value);
+        if (this.options.playSound) playTone(540);
+        this.status.textContent = 'Running ' + value.split(/\s+/)[0] + '…';
+        this.input.form!.setAttribute('aria-busy', 'true');
+        try {
+            return await this.session.run(value, term);
+        } finally {
+            if (!this.disposed) {
+                term.write('\x1b[0m\r\n');
+                this.input.form!.removeAttribute('aria-busy');
+                this.status.textContent = '';
+            }
+        }
+    }
+
+    clear() {
+        clearOutput(this.terminal);
     }
 
     focus() {
-        this.terminal.focus();
+        this.input.focus({ preventScroll: true });
     }
+
     resize() {
-        setTimeout(() => {
-            this.fitAddon.fit();
-        }, 310);
+        if (!this.disposed && this.output.clientWidth && this.output.clientHeight) this.fit.fit();
+    }
+
+    setTheme(theme: Theme) {
+        const palette = { ...colors[theme], ...this.options.terminalOptions?.theme };
+        this.terminal.options.theme = palette;
+        this.output.style.backgroundColor = palette.background;
+    }
+
+    destroy() {
+        this.disposed = true;
+        this.session.cancel();
+        this.terminal.dispose();
     }
 }
-
-export default TerminalManager;

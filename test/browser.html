@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Termo browser tests</title>
+<script src="../dist/termo.min.js"></script>
+<button id="trigger">Open</button>
+<pre id="result">Running</pre>
+<script>
+    async function check() {
+        function assert(value, message) {
+            if (!value) throw new Error(message);
+        }
+        let finish;
+        const commands = Object.freeze([
+            { command: 'hello', description: 'Say hello', action: (t) => t.write('Hi') },
+            { command: 'slow', description: 'Wait', action: () => new Promise((resolve) => (finish = resolve)) },
+        ]);
+        const options = Object.freeze({ title: '<b>नमस्ते</b> 🚀', commands });
+        const app = new termo(options);
+        document.querySelector('#trigger').focus();
+        app.create();
+        app.show();
+        const root = app.container.shadowRoot;
+        const input = root.querySelector('input');
+        assert(
+            root.querySelector('.title').textContent === options.title && !root.querySelector('b'),
+            'plain text title',
+        );
+        assert(root.activeElement === input, 'focus');
+        app.dock();
+        assert(app.mode === 'docked' && app.container.getAttribute('mode') === 'docked', 'dock');
+        root.querySelector('.dock').click();
+        assert(app.mode === 'floating', 'undock');
+        const pending = app.run('slow');
+        input.value = 'hello';
+        input.form.requestSubmit();
+        finish();
+        await pending;
+        assert(input.value === 'hello', 'preserve next line');
+        app.hide();
+        assert(document.activeElement.id === 'trigger' && app.container.hidden, 'restore focus on hide');
+        app.destroy();
+        app.create();
+        app.show();
+        await app.run('help');
+        const term = app.terminalManager.terminal;
+        await new Promise((resolve) => term.write('', resolve));
+        const lines = term.buffer.active;
+        const output = Array.from({ length: lines.length }, (_, i) => lines.getLine(i).translateToString()).join(' ');
+        assert(output.includes('Say hello') && output.match(/List commands/g)?.length === 1, 'help after restart');
+        app.destroy();
+        app.destroy();
+        assert(!document.querySelector('.termo-container'), 'cleanup');
+
+        const site = document.createElement('iframe');
+        site.width = '390';
+        site.src = '../index.html';
+        const loaded = new Promise((resolve) => (site.onload = resolve));
+        document.body.append(site);
+        await loaded;
+        const page = site.contentDocument;
+        const demo = page.querySelector('#demo .termo-container');
+        const field = demo.shadowRoot.querySelector('input');
+        const block = () => getComputedStyle(field.closest('label'), '::after').content !== 'none';
+        assert(demo.shadowRoot.activeElement !== field && block(), 'show an idle cursor without taking focus');
+        const blink = getComputedStyle(field.closest('label'), '::after').animationName !== 'none';
+        assert(
+            blink === matchMedia('(prefers-reduced-motion: no-preference)').matches,
+            'idle cursor follows motion preference',
+        );
+        demo.shadowRoot.querySelector('.prompt').click();
+        assert(demo.shadowRoot.activeElement === field && block(), 'click the prompt to type');
+        field.value = 'hello';
+        assert(!block() && getComputedStyle(field).caretColor !== 'rgba(0, 0, 0, 0)', 'use the native caret for text');
+        const sound = demo.shadowRoot.querySelector('[aria-label="Playground sound"]');
+        assert(sound.getAttribute('aria-pressed') === 'false', 'sound starts off');
+        sound.click();
+        assert(sound.getAttribute('aria-pressed') === 'true', 'sound toggle');
+        for (const control of ['.dock', '.expand']) {
+            demo.shadowRoot.querySelector(control).click();
+            const restore = page.querySelector('#restore');
+            assert(restore.offsetWidth > 0, 'offer return to page');
+            restore.click();
+            assert(demo.getAttribute('mode') === 'embedded' && !restore.offsetWidth, 'restore playground');
+        }
+        page.querySelector('[data-example="react"]').click();
+        assert(
+            !page.querySelector('#react').hidden && page.querySelector('.tabs [data-copy]').dataset.copy === 'react',
+            'copy the visible example',
+        );
+        const previous = localStorage.getItem('termo.pageTheme');
+        try {
+            for (const dark of [true, false]) {
+                const doc = site.contentDocument;
+                if (doc.documentElement.classList.contains('dark') !== dark) doc.querySelector('#appearance').click();
+                const reloaded = new Promise((resolve) => (site.onload = resolve));
+                site.contentWindow.location.reload();
+                await reloaded;
+                const current = site.contentDocument;
+                assert(current.documentElement.classList.contains('dark') === dark, 'restore page theme after reload');
+                assert(
+                    current.querySelector('#appearance use').getAttribute('href') === (dark ? '#sun' : '#moon'),
+                    'restore theme icon',
+                );
+            }
+        } finally {
+            if (previous === null) localStorage.removeItem('termo.pageTheme');
+            else localStorage.setItem('termo.pageTheme', previous);
+            site.remove();
+        }
+    }
+    const result = document.querySelector('#result');
+    check().then(
+        () => (result.textContent = 'PASS'),
+        (error) => (result.textContent = error.stack),
+    );
+</script>
