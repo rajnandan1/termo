@@ -60,6 +60,12 @@
         const page = site.contentDocument;
         const demo = page.querySelector('#demo .termo-container');
         const field = demo.shadowRoot.querySelector('input');
+        await page.fonts.ready;
+        const font = getComputedStyle(page.body).fontFamily;
+        assert((await page.fonts.load('14px "Commit Mono"')).length > 0, 'load the website font');
+        for (const node of [page.querySelector('#install'), field, demo.shadowRoot.querySelector('.xterm-rows')]) {
+            assert(getComputedStyle(node).fontFamily === font, 'match the website and terminal fonts');
+        }
         const block = () => getComputedStyle(field.closest('label'), '::after').content !== 'none';
         assert(demo.shadowRoot.activeElement !== field && block(), 'show an idle cursor without taking focus');
         const blink = getComputedStyle(field.closest('label'), '::after').animationName !== 'none';

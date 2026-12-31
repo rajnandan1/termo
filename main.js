@@ -53,7 +53,7 @@ function theme(name, term) {
 const compact = select('#demo').clientWidth < 580;
 const greeting = 'Welcome to Termo \x1b[32mv1.0.0\x1b[0m';
 const hint = 'Type \x1b[33mhelp\x1b[0m to list commands.';
-const tabHint = 'Press \x1b[33mTab\x1b[0m to complete a command.';
+const tabHint = 'Press \x1b[33mTab\x1b[0m to autocomplete.';
 // Paint whole cells so the pixel character has no gaps between rows.
 const welcomeMessage = compact
     ? [greeting, '', hint, tabHint]
@@ -125,6 +125,14 @@ const demo = new termo({
 demo.create();
 demo.show(false);
 
+const playground = demo.container.shadowRoot;
+for (const item of playground.querySelectorAll('input, .prompt, .status')) item.style.fontFamily = 'inherit';
+// Keep the demo usable while the font downloads. xterm measures cells when its font changes.
+document.fonts.ready.then(() => {
+    demo.terminalManager.terminal.options.fontFamily = getComputedStyle(document.body).fontFamily;
+    demo.terminalManager.resize();
+});
+
 const sound = document.createElement('button');
 sound.type = 'button';
 sound.setAttribute('aria-label', 'Playground sound');
@@ -138,7 +146,7 @@ function setSound(enabled) {
 }
 setSound(false);
 sound.onclick = () => setSound(!demo.options.playSound);
-const toolbar = demo.container.shadowRoot.querySelector('header');
+const toolbar = playground.querySelector('header');
 toolbar.querySelector('button').before(sound);
 select('#restore').onclick = () => {
     toolbar.querySelector(demo.mode === 'docked' ? '.dock' : '.expand').click();

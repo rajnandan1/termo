@@ -1,7 +1,7 @@
 @font-face {
-    font-family: Geist;
-    src: url(assets/geist.woff2) format('woff2');
-    font-weight: 100 900;
+    font-family: 'Commit Mono';
+    src: url(assets/commit-mono.woff2) format('woff2');
+    font-weight: 200 700;
     font-display: swap;
 }
 :root {
@@ -22,7 +22,6 @@
     --soft: #f3f2ef;
     --orange: #fa592b;
     --link: #bf3d0c;
-    --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
     color-scheme: light;
 }
 :root.dark {
@@ -43,9 +42,12 @@ html {
 }
 body {
     font:
-        16px/1.6 Geist,
-        Arial,
-        sans-serif;
+        16px/1.6 'Commit Mono',
+        ui-monospace,
+        SFMono-Regular,
+        Consolas,
+        'Liberation Mono',
+        monospace;
     color: var(--ink);
     background: var(--paper);
     margin: 0;
@@ -98,10 +100,8 @@ svg {
 }
 code,
 pre,
-dt,
-.examples button,
-.version {
-    font-family: var(--mono);
+.termo-container {
+    font-family: inherit;
 }
 .wrap {
     width: var(--body);
@@ -131,7 +131,7 @@ footer,
 .brand {
     font-size: 24px;
     letter-spacing: -0.05em;
-    font-weight: 720;
+    font-weight: 700;
     gap: 9px;
 }
 .version {
@@ -192,7 +192,7 @@ footer,
 h1 {
     font-size: clamp(94px, 8.7vw, 136px);
     line-height: 1;
-    letter-spacing: -0.063em;
+    letter-spacing: -0.04em;
     font-weight: 650;
     margin-left: -0.02em;
 }
@@ -245,7 +245,6 @@ h1 {
     content: '$';
     color: var(--link);
     margin-right: -9px;
-    font-family: var(--mono);
     font-weight: 600;
 }
 [data-copy] svg {
@@ -321,7 +320,7 @@ article h2 {
     font-size: clamp(36px, 3.8vw, 52px);
     font-weight: 620;
     line-height: 1.1;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.04em;
     margin: 0 0 18px;
 }
 article p,
